@@ -28,21 +28,32 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+
       - uses: google-github-actions/auth@v2
         with:
           workload_identity_provider: projects/871027467227/locations/global/workloadIdentityPools/linkvault-github/providers/github-actions
           service_account: linkvault-deployer@norse-glow-513503-h8.iam.gserviceaccount.com
+
       - uses: google-github-actions/setup-gcloud@v2
         with:
           project_id: ${{ secrets.GCP_PROJECT_ID }}
+
       - run: gcloud auth configure-docker "${{ secrets.GCP_REGION }}-docker.pkg.dev" --quiet
+
       - name: Build and push image
         run: |
           IMAGE="${{ secrets.GCP_REGION }}-docker.pkg.dev/${{ secrets.GCP_PROJECT_ID }}/recipe-app/linkvault:${GITHUB_SHA}"
           docker build -t "$IMAGE" .
           docker push "$IMAGE"
           echo "IMAGE=$IMAGE" >> "$GITHUB_ENV"
+
       - name: Deploy to Cloud Run
         run: |
-          gcloud run deploy linkvault --image "$IMAGE" --region "${{ secrets.GCP_REGION }}" --allow-unauthenticated --quiet
-          gcloud run services describe linkvault --region "${{ secrets.GCP_REGION }}" --format='value(status.url)'
+          gcloud run deploy linkvault \
+            --image "$IMAGE" \
+            --region "${{ secrets.GCP_REGION }}" \
+            --service-account "linkvault-runtime@norse-glow-513503-h8.iam.gserviceaccount.com" \
+            --quiet
+          gcloud run services describe linkvault \
+            --region "${{ secrets.GCP_REGION }}" \
+            --format='value(status.url)'
